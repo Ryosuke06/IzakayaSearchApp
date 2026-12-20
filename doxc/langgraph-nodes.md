@@ -1,26 +1,17 @@
-# 居酒屋検索の LangGraph と各 Node の役割
+# 本番の検索フローと共有 State
 
-[v2 設計書の第3〜5節](design.md) をもとにした、4つの Node による設計案。1回の質問につきグラフを1回実行し、候補をまとめて返す。前回の検索状態は引き継がない。
-
-2026-12-20 時点の先頭 Node の関数名は [UserRequestNode](../apps/ai-service/src/graphs/nodes/UserRequestNode.ts)。[agent.ts](../apps/ai-service/src/graphs/agent.ts) の登録名と遷移は未確定。図では関数名を採用した。
-
-## 処理の流れ
-
-Go が入力を検証し、Hono がグラフを起動する。図の四角が Node、ひし形が次の Node を選ぶ条件分岐を表す。
+[v2 設計書](design.md) に基づく初期の本番構成案。[UserRequestNode](../apps/ai-service/src/graphs/nodes/UserRequestNode.ts) は作成中で、[agent.ts](../apps/ai-service/src/graphs/agent.ts) の登録名と遷移は未確定。
 
 ~~~mermaid
 flowchart TD
     S([START]) -->|userRequest| P["UserRequestNode<br/>検索計画を作る"]
-    P -->|searchPlan.topic| F["fetchCandidates<br/>店舗候補を取得する"]
-    F --> C{"候補とデータの種類"}
-    C -->|架空データで1件以上| R["rankCandidates<br/>必須条件を判定し、優先条件を採点する"]
-    C -->|実データで1件以上・公式順を維持| W["saveResults<br/>質問と保存対象のIDを記録する"]
-    C -->|0件・質問のみ| W
-    R --> W
+    P -->|検証済みの searchPlan.topic| F["fetchCandidates<br/>店舗を検索する"]
+    F -->|候補あり| W["saveResults<br/>質問と保存対象の ID を記録する"]
+    F -->|0件・質問のみ| W
     W --> E([END])
 ~~~
 
-独自採点の利用条件を確認するまでは、Google Places の候補を公式の検索順で表示する案とする。採点の検証には架空データを使う。検証時の保存先もテスト用に分ける。
+Go が入力を検証し、Hono が質問ごとに新しいグラフ実行を開始する。図は正常経路を示す。独自採点の利用条件が確定するまで公式の検索順を維持する。[`rankCandidates` の検証](node-tests.md) は本番経路から分ける。
 
 ## 共有 State の更新方針
 
@@ -31,9 +22,8 @@ flowchart TD
 | `userRequest` | グラフ起動時に一度だけ | フォーム値と、別途受け取る場合は質問原文を保持。以降は読み取り専用。 |
 | `searchPlan` | `UserRequestNode` | 検索語と、拡張後は検証済みの条件・重みを格納する。 |
 | `candidates` | `fetchCandidates` | 取得順の候補を保持する。空配列は検索成功で0件を示す。 |
-| `rankedCandidates` | `rankCandidates` | 架空データの判定結果と順位を保持。採点を通らない経路では未設定。 |
 
-たとえば先頭 Node が `return { searchPlan: validatedPlan }` を返すと、後続 Node は元の `userRequest.people` と生成した `searchPlan.topic` の両方を読める。検索語に含まれない条件も元の入力から参照する。実データの経路では採点を通らないため、画面表示に `rankedCandidates` を必須としない。
+たとえば先頭 Node が `return { searchPlan: validatedPlan }` を返すと、後続 Node は元の `userRequest.people` と生成した `searchPlan.topic` の両方を読める。検索語に含まれない条件も元の入力から参照する。結果画面は `userRequest` と `candidates` を参照し、[条件ごとの違い](design.md) を示す。
 
 ## 各 Node の役割
 
@@ -42,18 +32,8 @@ flowchart TD
 | Node | 受け取るもの | 処理と次に渡すもの |
 | --- | --- | --- |
 | `UserRequestNode` | `userRequest` | Gemini が生成した検索語を検証し、`searchPlan` のみ更新する。拡張後は条件と重みも検証する。 |
-| `fetchCandidates` | 検索計画 | Google Places API から表示に必要な項目を取得し、候補を取得順に返す。テストでは架空の候補を返す。飲み放題やビールの有無は根拠がなければ「未確認」とする。 |
-| `rankCandidates` | `userRequest`、`searchPlan`、架空の `candidates` | TypeScript の評価関数で必須条件を先に判定し、適合・不適合・未確認を区別する。適合した候補を優先条件の加重平均で並べ、判定結果とともに返す。 |
+| `fetchCandidates` | `searchPlan.topic` | [Text Search の FieldMask](places-text-search.md) を指定して1回検索し、候補を取得順に返す。飲み放題・個室・雰囲気は検索語に反映しても未確認とする。 |
 | `saveResults` | `userRequest`、`searchPlan`、保存対象の Place ID | ai-service が Prisma で `Question` と `Result` を1トランザクションで保存する。0件なら `Question` のみ保存する。表示用の候補は実行中の State に残し、Hono から Go 経由で画面に返す。 |
-
-### 条件と重みを扱う拡張後の検索例
-
-> 新宿で4人、1人4,000円以内。駅から近いと嬉しい。飲み放題は必須。
-
-1. `UserRequestNode` が「新宿・4人」を検索条件、「4,000円以内・飲み放題」を必須条件、「駅の近さ」を優先条件に分ける。
-2. `fetchCandidates` が架空の店舗 A・B・C を返す。全店が予算内で、A・B は飲み放題あり、駅に最も近い C は飲み放題が未確認とする。
-3. `rankCandidates` は A・B を駅に近い順に並べる。C は未確認の候補として分ける。駅に近くても、必須条件を満たしたとは判定しない。
-4. `saveResults` はテスト用の保存先に質問と対象 ID を記録する。店舗名や順位は保存しない。
 
 ## 実装時に確認すること
 
