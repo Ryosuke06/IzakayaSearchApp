@@ -1,0 +1,52 @@
+import { Command, type GraphNode } from "@langchain/langgraph";
+import { IzakayaAgentSchema, PlaceAPIResultSchema } from "../state.js";
+
+const searchPlaces = async (request: string) => {
+  const placeAPI = "https://places.googleapis.com/v1/places:searchText";
+  const googleApiKey = process.env.googleCloudApiKey;
+  const fieldsMas =
+    "places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.businessStatus,places.primaryType,places.types,places.location,places.attributions,places.rating,places.userRatingCount,places.priceRange,places.priceLevel,places.currentOpeningHours,places.websiteUri,places.servesBeer,places.servesDinner,places.goodForGroups,places.reservable,places.dineIn";
+  const MaX_PLACE_RESULTS = 10;
+
+  if (!googleApiKey) {
+    throw new Error("googleApiKeyが設定されていません");
+  }
+
+  const searchPlacesResult = await fetch(placeAPI, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Goog-Api-Key": googleApiKey,
+      "X-Goog-FieldMask": fieldsMas,
+    },
+    body: JSON.stringify({
+      textQuery: request,
+      languageCode: "ja",
+      regionCode: "JP",
+      pageSize: MaX_PLACE_RESULTS,
+    }),
+  });
+
+  const Result = searchPlacesResult.json();
+
+  return Result;
+};
+
+export const FetchPlaceAPINode: GraphNode<typeof IzakayaAgentSchema> = async (
+  state,
+) => {
+  const placeAPIRequest = state.placeAPIRequest;
+  if (!placeAPIRequest) {
+    throw new Error("plcaeAPIRequestがFeatchNodeに届いていなかった");
+  }
+
+  const placeApiResult = await searchPlaces(placeAPIRequest.topic.toString());
+  if (placeApiResult === undefined) {
+    throw new Error("placeApiResultがFetchNodeで作成されてなかったです");
+  }
+
+  const result = PlaceAPIResultSchema.parse(JSON.parse(placeApiResult));
+  return new Command({
+    update: { placeAPIResult: result },
+  });
+};
