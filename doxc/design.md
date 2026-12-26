@@ -1,6 +1,6 @@
 # Izakaya Finder 設計書
 
-2026-12-20 更新。ユーザーの希望が検索語の抽出時に抜け落ちないよう、元の入力と検索計画を分ける。以下は実装中の v2 の設計方針。
+2026-12-24 更新。公式サイトからの情報抽出、希望条件の判定、並び替えを分けた7つの Node を採用する。構成は設計段階。まず架空データで全経路を検証する。
 
 ## 1. 目的と利用体験
 
@@ -14,29 +14,34 @@
 
 ~~~mermaid
 flowchart LR
-    UI[React + Vite] -->|質問| Go[Go API]
+    UI[React + Vite] -->|招待制ログイン| Auth[Amazon Cognito]
+    UI -->|質問とトークン| Go[Go API]
     Go -->|同期HTTP| Node[Node.js + Hono]
     Node --> Graph[LangGraph]
     Graph -->|質問と希望条件| Gemini[Gemini]
     Graph -->|検索条件| Places[Google Places API]
+    Graph -.->|利用条件を確認した対象のみ| Web[Tavily Search / Extract]
+    Graph -.->|抽出を許可された本文のみ| Gemini
     Graph -->|Prisma| DB[(PostgreSQL)]
 ~~~
 
 | 配置予定 | 責務 |
 | --- | --- |
 | apps/web/ | 質問入力、送信中の表示、候補・該当なし・エラーの表示 |
-| apps/backend/ | ブラウザ向けの窓口。入力検証、ai-service 呼び出し、タイムアウトとエラーの変換 |
+| apps/backend/ | 招待制。Go で Cognito のトークンを検証し、認証前の検索を拒否する。入力検証、ai-service 呼び出し、タイムアウトとエラーの変換 |
 | apps/ai-service/ | Hono の内部API、LangGraph の実行、店舗検索、条件の照合、Prisma による保存 |
 
 Go は Question と Result を直接更新しない。DB 接続情報と外部 API キーは ai-service で管理する。応答は ai-service から Go を経由して画面に返す。
 
 ## 3. 検索の流れ
 
-1. React が質問を送信し、Go が空欄や人数・予算の不正値を検証する。
-2. `UserRequestNode` は今回の入力を `userRequest` に保持したまま、Gemini の出力を検証して `searchPlan` に追加する。初期段階では検索語のみ、拡張後は必須条件、優先条件と重みも扱う。店舗情報は Gemini に渡さない。
-3. `fetchCandidates` が Google Places Text Search（New）を1回呼ぶ。開発初期は [取得項目と料金管理](places-text-search.md) に従い、Enterprise + Atmosphere の月間無料枠内で試す。Tavily による検索、店舗サイトのクロール、口コミ・AI 要約・写真の取得は保留する。
-4. 初期の本番経路では公式の検索順を維持する。元の希望と候補の情報を照合し、確認できた範囲を示す。
-5. ai-service が質問と保存対象の Place ID を関連付け、結果を Go に返す。画面では必要な出典を表示する。
+1. 招待した利用者の質問を Go が検証する。元の入力は `userRequest` に残し、`UserRequestNode` が検索語を `placeAPIRequest.topic` に追加する。
+2. `FetchPlaceAPINode` が [Text Search](places-text-search.md) で候補を取得する。0件なら質問だけを保存する。
+3. `FetchWebsiteNode` は候補ごとに公式サイトを特定し、`ExtractStoreInfoNode` が本文から価格・飲み放題・個室などを根拠付きで抽出する。
+4. `EvaluateCandidatesNode` が希望条件ごとに一致・不一致・未確認を判定し、`SortCandidatesNode` が希望条件に近い順に並べる。どちらも TypeScript で実行する。
+5. `SaveResultsNode` が質問と保存対象の Place ID を関連付ける。結果は Go 経由で返し、画面に出典を表示する。
+
+**初期の実データ経路**　追加調査と独自の並び替えは無効にする。Google Places の候補は取得順のまま返す。招待制でも外部データの利用条件は別途確認する。分岐と判定例は [Node 設計](langgraph-nodes.md) を参照。
 
 ### 入力と結果の対応
 
@@ -52,7 +57,7 @@ Go は Question と Result を直接更新しない。DB 接続情報と外部 A
 | 検索語にのみ反映した | 飲み放題・個室・落ち着いた雰囲気は検索に使用、店舗ごとの対応は未確認 | 一覧の上で知らせ、必須条件の適合を断定しない |
 | 検索にも判定にも使えなかった | 今回の判定対象外 | 元の希望とともに示す |
 
-店舗の表示順は維持する。候補はあるが必須条件をすべて確認できた店がない場合は「全条件の一致を確認できた店舗はありません」と伝え、検索結果が0件の場合と区別する。
+初期の実データでは店舗の表示順を維持する。追加調査を行う経路では、根拠を確認できた条件だけ判定を更新する。候補はあるが必須条件をすべて確認できた店がない場合は「すべての必須条件の一致を確認できた店舗はありません」と伝え、検索結果が0件の場合と区別する。
 
 **検索計画の誤り**　入力が4人なのに AI が2人と解釈した場合は、検索前に矛盾を検出し、その計画を使わない。入力自体が矛盾する場合は利用者に確認を求める。
 
@@ -82,7 +87,12 @@ erDiagram
 - 正常終了時に質問と候補IDを1トランザクションで保存する案とする。該当なしは質問のみ保存し、検索失敗とは区別する。
 - 将来の再表示時は必要な店舗情報を再取得する。検索当時の情報や順位の再現は保証しない。
 
-## 5. 実データ投入前の確認事項
+## 5. 追加調査を実データで有効にする前の確認事項
+
+- **取得**　Google 由来の店名・住所・URL を Tavily に渡す用途と、対象サイトの自動取得条件を個別に確認する。URL が取得できただけでは自動取得を開始しない。
+- **加工**　本文の Gemini への送信、抽出、条件判定、独自の並び替えをそれぞれ確認する。Google の生レスポンスは Gemini に渡さない。
+- **保存**　取得本文・抽出結果・判定・表示順はリクエスト内だけで扱う。外部サービスのログや保持条件も確認する。
+- **表示**　Google の帰属表示と、公式サイトの情報や根拠リンクの表示条件を確認する。
 
 - Place ID の保存と、候補一式の蓄積・独自採点は別々に確認する。検索結果の保存対象を全候補とするか利用者が選択した店舗に限るかは未決定。
 - 独自採点の利用条件を確認するまでは、実データでの表示には公式の検索順を使う案とする。
@@ -91,6 +101,6 @@ erDiagram
 
 ## 6. 関連資料
 
-- [本番の Node と共有 State](langgraph-nodes.md)
-- [本番のプロンプトと処理の分担](node-system-prompts.md)
+- [7つの Node と共有 State](langgraph-nodes.md)
+- [プロンプトと処理の分担](node-system-prompts.md)
 - [開発専用の検証項目・架空データ・採点例](node-tests.md)

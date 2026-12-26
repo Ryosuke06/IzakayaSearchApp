@@ -1,42 +1,58 @@
-# 本番の検索フローと共有 State
+# 検索から「希望条件に近い順」までの7つの Node
 
-[v2 設計書](design.md) に基づく初期の本番構成案。[UserRequestNode](../apps/ai-service/src/graphs/nodes/UserRequestNode.ts) は作成中で、[agent.ts](../apps/ai-service/src/graphs/agent.ts) の登録名と遷移は未確定。
+[設計書](design.md) に基づく目標構成。2026-12-24 時点で [UserRequestNode](../apps/ai-service/src/graphs/nodes/UserRequestNode.ts) と [FetchPlaceAPINode](../apps/ai-service/src/graphs/nodes/FetchPlaceAPINode.ts) は実装中。後続5つは設計段階。
 
 ~~~mermaid
 flowchart TD
-    S([START]) -->|userRequest| P["UserRequestNode<br/>検索計画を作る"]
-    P -->|検証済みの searchPlan.topic| F["fetchCandidates<br/>店舗を検索する"]
-    F -->|候補あり| W["saveResults<br/>質問と保存対象の ID を記録する"]
-    F -->|0件・質問のみ| W
-    W --> E([END])
+    S([START]) --> U["UserRequestNode<br/>希望から検索語を作る"]
+    U --> P["FetchPlaceAPINode<br/>店舗候補を取得"]
+    P --> B{"候補と利用条件"}
+    B -->|0件・質問のみ| W["SaveResultsNode<br/>質問と対象IDを保存"]
+    B -->|初期の実データ・公式順| W
+    B -->|架空データまたは利用条件を確認済み| F["FetchWebsiteNode<br/>公式サイトを調査"]
+    F --> X["ExtractStoreInfoNode<br/>店舗別に根拠を抽出"]
+    X --> E["EvaluateCandidatesNode<br/>条件ごとに判定"]
+    E --> O["SortCandidatesNode<br/>希望条件に近い順に並べる"]
+    O --> W
+    W --> Z([END])
 ~~~
 
-Go が入力を検証し、Hono が質問ごとに新しいグラフ実行を開始する。図は正常経路を示す。独自採点の利用条件が確定するまで公式の検索順を維持する。[`rankCandidates` の検証](node-tests.md) は本番経路から分ける。
+分岐はサーバー側で決める。実データで追加調査を有効にするまでは、4つの追加 Node を通さない。Places の障害は0件として保存せず、Go にエラーを返す。
 
-## 共有 State の更新方針
+## Node と共有 State
 
-矢印は実行順を表す。各 Node は同じ `IzakayaState` を参照し、自分が変更する項目だけを返す。以下は [state.ts](../apps/ai-service/src/graphs/state.ts) に追加する設計案。
+各 Node は担当項目だけを更新する。[state.ts](../apps/ai-service/src/graphs/state.ts) の既存項目は最初の3つ。以降は追加案。元の入力と取得順は最後まで保持する。
 
-| State の項目 | 書き込むタイミング | 使い方 |
+| State | 書き込み元 | 内容 |
 | --- | --- | --- |
-| `userRequest` | グラフ起動時に一度だけ | フォーム値と、別途受け取る場合は質問原文を保持。以降は読み取り専用。 |
-| `searchPlan` | `UserRequestNode` | 検索語と、拡張後は検証済みの条件・重みを格納する。 |
-| `candidates` | `fetchCandidates` | 取得順の候補を保持する。空配列は検索成功で0件を示す。 |
+| `userRequest` | グラフ起動時 | 元のフォーム値。以降は読み取り専用 |
+| `placeAPIRequest` | UserRequestNode | Gemini から受け取った検索語を検証した結果 |
+| `placeAPIResult` | FetchPlaceAPINode | [取得項目](places-text-search.md) に従い、候補を `places` に保持 |
+| `websiteResults` | FetchWebsiteNode | 候補ごとのURL、取得日時、取得状態、必要な本文 |
+| `storeFacts` | ExtractStoreInfoNode | 支店・コース単位の事実、参照URL、根拠箇所 |
+| `evaluations` | EvaluateCandidatesNode | 条件別の判定、理由、対応する根拠 |
+| `orderedIds` | SortCandidatesNode | 画面表示用の候補ID順。公式順の経路では未設定 |
+| `questionId` | SaveResultsNode | Prisma のトランザクション成功後の質問ID |
 
-たとえば先頭 Node が `return { searchPlan: validatedPlan }` を返すと、後続 Node は元の `userRequest.people` と生成した `searchPlan.topic` の両方を読める。検索語に含まれない条件も元の入力から参照する。結果画面は `userRequest` と `candidates` を参照し、[条件ごとの違い](design.md) を示す。
+各候補は内部のIDで対応付ける。並列処理の完了順で店を結び付けない。保存する店舗由来の値は対象の Place ID に限る。
 
-## 各 Node の役割
+## 公式サイトの調査と抽出
 
-各 Node の指示文と検証例は [Node 別システムプロンプト](node-system-prompts.md)、検索語の分け方は [UserRequestNode の詳細](plan-search-prompt.md) を参照。
+1. 対象候補ごとに、利用できる公式URLがあれば Tavily Extract を使う。なければ Tavily Search で店名・支店名・地域から探す。検索結果の先頭を自動採用せず、公式性と住所・支店の一致を確認する。
+2. 公式サイトのコース・メニュー・個室ページを優先する。全サイトの再帰的なクロールは初期範囲外。同期 HTTP のため、まず候補5件までで時間と費用を測る案とする。上限を超えた店は「未調査」とし、候補から消さない。
+3. 支店違い、抽出失敗、タイムアウト、情報の矛盾は理由を分け、その店舗の該当項目を未確認にする。他店の取得結果は利用する。
+4. Gemini には対象本文だけを渡す。[抽出プロンプト](node-system-prompts.md) の結果を検証し、別コースの料金と飲み放題を合成しない。
 
-| Node | 受け取るもの | 処理と次に渡すもの |
-| --- | --- | --- |
-| `UserRequestNode` | `userRequest` | Gemini が生成した検索語を検証し、`searchPlan` のみ更新する。拡張後は条件と重みも検証する。 |
-| `fetchCandidates` | `searchPlan.topic` | [Text Search の FieldMask](places-text-search.md) を指定して1回検索し、候補を取得順に返す。飲み放題・個室・雰囲気は検索語に反映しても未確認とする。 |
-| `saveResults` | `userRequest`、`searchPlan`、保存対象の Place ID | ai-service が Prisma で `Question` と `Result` を1トランザクションで保存する。0件なら `Question` のみ保存する。表示用の候補は実行中の State に残し、Hono から Go 経由で画面に返す。 |
+## 条件判定と並び替え
 
-## 実装時に確認すること
+`EvaluateCandidatesNode` は元の希望と検証済みの事実を比較する。各条件は `matched`（根拠あり）、`unmatched`（明確な不一致）、`unknown`（判断できない）のいずれか。複数コースがある場合、同じコースで必須条件を満たせるかを確認する。1コースの不一致だけで店舗全体を不適合と断定しない。
 
-- **State**　現在の `UserRequestSchema` と `PlanSearchSchema` は独立している。共有 State を定義し、グラフと各 Node の型を揃える。予算の選択肢にない4,000円は原文で保持し、5,000円に切り上げない。
-- **0件と失敗**　検索が正常に完了し、候補が空の場合だけ0件として扱う。条件の検証失敗、外部 API 障害、タイムアウト、保存失敗はエラーとして Go に返す。
-- **保存と表示**　全候補と利用者が選んだ店舗のどちらを保存対象にするかは未決定。店舗由来の保存項目は Place ID に限定する。独自スコア、順位、店舗の詳細、API 応答本文は DB やログに残さない。画面には必要な出典と、確認済み・未確認の区別を表示する。
+例として「6人・1人5,000円以内・生ビール込み飲み放題が必須、静かな個室希望」を考える。公式ページに「税込4,500円、6名利用可、生ビール込み飲み放題、4〜8名用完全個室」とあれば、必須条件と個室は一致する。静かさと当日の空席は未確認のままにする。
+
+`SortCandidatesNode` は次の順で表示する。必須条件に不一致が1つでもあれば、ほかに未確認があっても第3群とする。
+
+1. 必須条件がすべて一致した店。必須条件の指定がない場合もここに含める。
+2. 必須条件に未確認が残る店。
+3. 必須条件に明確な不一致がある店。適合候補から分け、違いを明示する。
+
+**初期の計算案**　同じ群で、一致した優先条件の重みの合計が大きい順にする。重み未指定なら均等配分し、希望なしや同点では取得順を維持する。不一致と未確認はどちらも加点せず、表示理由は区別する。元の入力にない条件を加点しない。[検証例](node-tests.md)

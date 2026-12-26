@@ -1,16 +1,16 @@
 # UserRequestNode のシステムプロンプト案
 
-[検索フロー](langgraph-nodes.md) の最初の Node で、今回の希望を検索語と判定条件に分ける。[設計書](design.md) に沿って、Gemini に渡すのはユーザー入力だけとする。
+[検索フロー](langgraph-nodes.md) の最初の Node で、今回の希望を検索語と判定条件に分ける。[設計書](design.md) に沿って、この Node が Gemini に渡すのはユーザー入力だけとする。
 
 ## 入力と出力を分ける
 
 共有 State 導入後は、固定の指示文と利用者の入力を分け、Gemini の入力には `JSON.stringify(state.userRequest)` を使う。オブジェクトを直接文字列に埋め込むと `[object Object]` になり、希望条件が伝わらない。
 
-Node は非同期で応答を受け取り、JSON の構造と入力との整合性を確認して `{ searchPlan: validatedPlan }` だけを返す。元の人数や予算は `userRequest` を参照する。たとえば AI の返した人数が入力と違う場合、計画を検証エラーとして扱う。
+Node は非同期で応答を受け取り、JSON の構造と入力との整合性を確認して `{ placeAPIRequest: validatedPlan }` だけを返す。元の人数や予算は `userRequest` を参照する。たとえば AI の返した人数が入力と違う場合、計画を検証エラーとして扱う。
 
 ## 検索語をどう使うか
 
-初期案では、`UserRequestNode` が「新宿駅」「居酒屋」「飲み放題」のように意味のあるまとまりで検索語を抽出する。`fetchCandidates` が `searchPlan.topic.join(" ")` で **「新宿駅 居酒屋 飲み放題」** という1つの `textQuery` を作り、まとめて検索する。単語ごとの API 呼び出しは行わない。
+初期案では、`UserRequestNode` が「新宿駅」「居酒屋」「飲み放題」のように意味のあるまとまりで検索語を抽出する。`FetchPlaceAPINode` が `placeAPIRequest.topic.join(" ")` で **「新宿駅 居酒屋 飲み放題」** という1つの `textQuery` を作り、まとめて検索する。単語ごとの API 呼び出しは行わない。
 
 「4人」「1人4,000円以内」は別の項目に残す。「駅に近いと嬉しい」は優先条件として扱う。「飲み放題」が検索語に含まれていても、各店舗で利用できるかは未確認のまま扱う。
 
@@ -108,13 +108,16 @@ moodTags の calm は「落ち着いた雰囲気」、waiwai は「にぎやか�
 {
   "textQuery": "新宿駅 居酒屋 飲み放題",
   "languageCode": "ja",
-  "regionCode": "JP"
+  "regionCode": "JP",
+  "pageSize": 10
 }
 ~~~
 
 ## 実装時の確認点
 
-- [state.ts](../apps/ai-service/src/graphs/state.ts) の `PlanSearchSchema` は現在 `topic: string[]` のみ。拡張時には人数、必須条件、優先条件の検証を追加する。必須条件の自動判定には、金額や設備を型付きの項目に分ける必要がある。
+- `pageSize` は [FetchPlaceAPINode の定数](places-text-search.md) から設定する。Gemini の出力スキーマには含めない。
+
+- [state.ts](../apps/ai-service/src/graphs/state.ts) の `PlaceAPIRequestSchema` は現在 `topic: string[]` のみ。拡張時には人数、必須条件、優先条件の検証を追加する。必須条件の自動判定には、金額や設備を型付きの項目に分ける必要がある。
 - 予算の選択肢だけでは4,000円を表せない。質問原文を保持し、5,000円に切り上げない。チェック欄の true を必須とする扱いも画面の文言と合わせて確定する。
 - `topic` が空なら検索を実行せず、場所の入力が必要と伝える。人数や予算がフォームと原文で矛盾した場合も、検索前に入力を確認する。
 - 「渋谷駅で2人」なら `topic` は `["渋谷駅", "居酒屋"]`、`required` と `preferred` は空配列になる。優先条件がある場合だけ、重みの合計が許容誤差内で1かを検証する。
