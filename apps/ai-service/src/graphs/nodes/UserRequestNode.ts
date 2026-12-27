@@ -1,5 +1,8 @@
 import { Command, type GraphNode } from "@langchain/langgraph";
-import { type IzakayaAgentSchema, PlaceAPIRequestSchema } from "../state.js";
+import {
+  type IzakayaAgentSchema,
+  PlaceAPIRequestSchema,
+} from "../state/nodeState.js";
 
 import { GoogleGenAI } from "@google/genai";
 

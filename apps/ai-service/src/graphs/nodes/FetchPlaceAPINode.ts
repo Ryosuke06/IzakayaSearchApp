@@ -1,11 +1,35 @@
 import { Command, type GraphNode } from "@langchain/langgraph";
-import { IzakayaAgentSchema, PlaceAPIResultSchema } from "../state.js";
+import {
+  IzakayaAgentSchema,
+  PlaceAPIResultSchema,
+} from "../state/nodeState.js";
 
 const searchPlaces = async (request: string) => {
   const placeAPI = "https://places.googleapis.com/v1/places:searchText";
   const googleApiKey = process.env.googleCloudApiKey;
-  const fieldsMas =
-    "places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.businessStatus,places.primaryType,places.types,places.location,places.attributions,places.rating,places.userRatingCount,places.priceRange,places.priceLevel,places.currentOpeningHours,places.websiteUri,places.servesBeer,places.servesDinner,places.goodForGroups,places.reservable,places.dineIn";
+  const fieldMask = [
+    "places.id",
+    "places.displayName",
+    "places.formattedAddress",
+    "places.googleMapsUri",
+    "places.businessStatus",
+    "places.primaryType",
+    "places.types",
+    "places.location",
+    "places.attributions",
+    "places.rating",
+    "places.userRatingCount",
+    "places.priceRange",
+    "places.priceLevel",
+    "places.currentOpeningHours",
+    "places.websiteUri",
+    "places.servesBeer",
+    "places.servesDinner",
+    "places.goodForGroups",
+    "places.reservable",
+    "places.dineIn",
+    "places.reviewSummary",
+  ].join(",");
   const MaX_PLACE_RESULTS = 10;
 
   if (!googleApiKey) {
@@ -17,7 +41,7 @@ const searchPlaces = async (request: string) => {
     headers: {
       "Content-Type": "application/json",
       "X-Goog-Api-Key": googleApiKey,
-      "X-Goog-FieldMask": fieldsMas,
+      "X-Goog-FieldMask": fieldMask,
     },
     body: JSON.stringify({
       textQuery: request,
@@ -27,9 +51,9 @@ const searchPlaces = async (request: string) => {
     }),
   });
 
-  const Result = searchPlacesResult.json();
+  const result = searchPlacesResult.json();
 
-  return Result;
+  return result;
 };
 
 export const FetchPlaceAPINode: GraphNode<typeof IzakayaAgentSchema> = async (
@@ -45,7 +69,7 @@ export const FetchPlaceAPINode: GraphNode<typeof IzakayaAgentSchema> = async (
     throw new Error("placeApiResultがFetchNodeで作成されてなかったです");
   }
 
-  const result = PlaceAPIResultSchema.parse(JSON.parse(placeApiResult));
+  const result = PlaceAPIResultSchema.parse(placeApiResult);
   return new Command({
     update: { placeAPIResult: result },
   });
