@@ -1,9 +1,6 @@
 import { Command, type GraphNode } from "@langchain/langgraph";
-import {
-  FetchStationSchema,
-  PlaceAPIResultSchema,
-  type IzakayaAgentSchema,
-} from "../state/nodeState.js";
+import { type IzakayaAgentSchema } from "../state/nodeState.js";
+import { FetchStationResultSchema } from "../state/PlaceAPIState.js";
 
 const searchPlaces = async (request: string) => {
   const placeAPI = "https://places.googleapis.com/v1/places:searchText";
@@ -40,21 +37,20 @@ const searchPlaces = async (request: string) => {
 export const FetchStationNode: GraphNode<typeof IzakayaAgentSchema> = async (
   state,
 ) => {
-  const placeAPIRequest = state.userRequest.area;
+  const area = state.userRequest.area;
 
-  if (!placeAPIRequest) {
+  if (!area) {
     throw new Error("placeAPIRequestがFetchStationNodeに届いてなかった");
   }
 
-  const placeAPIResult = await searchPlaces(placeAPIRequest.toString()); //TODO: ここの書き方注意
-  if (placeAPIRequest === undefined) {
+  const placeAPIResult = await searchPlaces(area); //TODO: ここの書き方注意
+  if (placeAPIResult === undefined) {
     throw new Error("FetchStationNodeでPlaceAPIが作成できてな買った");
   }
 
-  // TODO: ここで候補が1つ以上出てきた場合はユーザーに選択させるようにする
-  const result = FetchStationSchema.parse(placeAPIResult);
+  const FetchStations = FetchStationResultSchema.parse(placeAPIResult);
 
   return new Command({
-    update: { stationResult: result },
+    update: { stationsResult: FetchStations },
   });
 };
