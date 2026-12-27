@@ -66,7 +66,7 @@ export const FetchPlaceAPINode: GraphNode<typeof IzakayaAgentSchema> = async (
 
   const placeApiResult = await searchPlaces(placeAPIRequest.topic.toString());
   if (placeApiResult === undefined) {
-    throw new Error("placeApiResultがFetchNodeで作成されてなかったです");
+    throw new Error("placeApiResultがFetchNodeで作成されてなかった");
   }
 
   const result = PlaceAPIResultSchema.parse(placeApiResult);
