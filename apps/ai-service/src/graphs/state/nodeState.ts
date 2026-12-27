@@ -72,4 +72,5 @@ export const IzakayaAgentSchema = new StateSchema({
   stationResult: FetchStationSchema.optional(),
   placeAPIRequest: PlaceAPIRequestSchema.optional(),
   placeAPIResult: PlaceAPIResultSchema.optional(),
+  NearbySearchResult: PlaceAPIRequestSchema.optional(),
 });

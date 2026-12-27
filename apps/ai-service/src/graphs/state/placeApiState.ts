@@ -25,6 +25,8 @@ export const LocationSchema = z.object({
   longitude: z.number(),
 });
 
+export type Location = z.infer<typeof LocationSchema>;
+
 // 営業時間（今回使用する項目）
 const OpeningHoursSchema = z.object({
   openNow: z.boolean().optional(),
