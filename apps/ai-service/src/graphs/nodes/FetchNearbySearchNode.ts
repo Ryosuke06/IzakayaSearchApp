@@ -2,6 +2,7 @@ import { Command, type GraphNode } from "@langchain/langgraph";
 import {
   IzakayaAgentSchema,
   PlaceAPIRequestSchema,
+  PlaceAPIResultSchema,
 } from "../state/nodeState.js";
 import type { Location } from "../state/PlaceAPIState.js";
 
@@ -69,7 +70,7 @@ export const FetchNearbySearchNode: GraphNode<
     throw new Error("FetchStationNodeのLocationが渡ってきて無かった");
   }
 
-  const NearbySearchResult = nearbySearchPlaces(stationResult.location);
+  const NearbySearchResult = await nearbySearchPlaces(stationResult.location);
 
   if (NearbySearchResult === undefined) {
     throw new Error(
@@ -77,7 +78,7 @@ export const FetchNearbySearchNode: GraphNode<
     );
   }
 
-  const result = PlaceAPIRequestSchema.parse(NearbySearchResult);
+  const result = PlaceAPIResultSchema.parse(NearbySearchResult);
 
   return new Command({
     update: { NearbySearchResult: result },
