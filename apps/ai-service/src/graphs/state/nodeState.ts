@@ -57,8 +57,8 @@ export type EvaluationCandidateResult = z.infer<
 
 export const MergeCandidateSchema = z.object({
   commonCandidates: z.array(PlaceSchema),
-  onlyTextPlace: z.array(PlaceSchema),
-  onlyNearbyPlace: z.array(PlaceSchema),
+  onlyTextPlaces: z.array(PlaceSchema),
+  onlyNearbyPlaces: z.array(PlaceSchema),
 });
 
 export type MergeCandidate = z.infer<typeof MergeCandidateSchema>;
