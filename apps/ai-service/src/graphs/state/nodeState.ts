@@ -55,6 +55,14 @@ export type EvaluationCandidateResult = z.infer<
   typeof EvaluationCandidateResultSchema
 >;
 
+export const MergeCandidateSchema = z.object({
+  commonCandidates: z.array(PlaceSchema),
+  onlyTextPlace: z.array(PlaceSchema),
+  onlyNearbyPlace: z.array(PlaceSchema),
+});
+
+export type MergeCandidate = z.infer<typeof MergeCandidateSchema>;
+
 //グラフ全体の状態を定義
 export const IzakayaAgentSchema = new StateSchema({
   userRequest: UserRequestSchema,
@@ -63,4 +71,5 @@ export const IzakayaAgentSchema = new StateSchema({
   placeAPIRequest: PlaceAPIRequestSchema.optional(),
   placeAPIResult: PlaceAPIResultSchema.optional(),
   NearbySearchResult: PlaceAPIResultSchema.optional(),
+  MergePlaceCandidate: MergeCandidateSchema.optional(),
 });
