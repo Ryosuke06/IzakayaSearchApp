@@ -49,6 +49,24 @@ const ReviewSummarySchema = z.object({
   reviewsUri: z.string(),
 });
 
+// 検索する駅は一つなので絞ったらこうなる
+export const FetchStationSchema = z.object({
+  id: z.string().min(1),
+  types: z.array(z.string()),
+  formattedAddress: z.string(),
+  location: LocationSchema,
+  displayName: LocalizedTextSchema,
+});
+
+export type FetchStation = z.infer<typeof FetchStationSchema>;
+
+// FetchStationで駅の情報を返す
+export const FetchStationResultSchema = z.object({
+  places: z.array(FetchStationSchema),
+});
+
+export type FetchStationResult = z.infer<typeof FetchStationResultSchema>;
+
 // 1店舗分の情報
 export const PlaceSchema = z.object({
   // 基本情報

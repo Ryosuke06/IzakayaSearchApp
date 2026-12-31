@@ -1,8 +1,8 @@
 import { StateSchema } from "@langchain/langgraph";
 import { z } from "zod";
 import {
-  LocalizedTextSchema,
-  LocationSchema,
+  FetchStationResultSchema,
+  FetchStationSchema,
   PlaceSchema,
 } from "./PlaceAPIState.js";
 
@@ -25,17 +25,6 @@ export const PlaceAPIRequestSchema = z.object({
 });
 
 export type PlaceAPIRequest = z.infer<typeof PlaceAPIRequestSchema>;
-
-// FetchStationNodeの答え
-export const FetchStationSchema = z.object({
-  id: z.string().min(1),
-  type: z.array(z.string()),
-  formattedAddress: z.string(),
-  location: LocationSchema,
-  displayName: LocalizedTextSchema,
-});
-
-export type FetchStation = z.infer<typeof FetchStationSchema>;
 
 // PlaceAPIからの答え(詳細はPlaceAPI.tsを見てください)
 export const PlaceAPIResultSchema = z.object({
@@ -69,8 +58,9 @@ export type EvaluationCandidateResult = z.infer<
 //グラフ全体の状態を定義
 export const IzakayaAgentSchema = new StateSchema({
   userRequest: UserRequestSchema,
+  stationCandidate: FetchStationResultSchema.optional(),
   stationResult: FetchStationSchema.optional(),
   placeAPIRequest: PlaceAPIRequestSchema.optional(),
   placeAPIResult: PlaceAPIResultSchema.optional(),
-  NearbySearchResult: PlaceAPIRequestSchema.optional(),
+  NearbySearchResult: PlaceAPIResultSchema.optional(),
 });

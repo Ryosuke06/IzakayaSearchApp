@@ -51,6 +51,6 @@ export const FetchStationNode: GraphNode<typeof IzakayaAgentSchema> = async (
   const FetchStations = FetchStationResultSchema.parse(placeAPIResult);
 
   return new Command({
-    update: { stationsResult: FetchStations },
+    update: { stationCandidate: FetchStations },
   });
 };
