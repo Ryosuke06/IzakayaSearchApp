@@ -86,4 +86,5 @@ export const IzakayaAgentSchema = new StateSchema({
   nearbySearchResult: PlaceAPIResultSchema.optional(),
   mergePlaceCandidate: MergeCandidateSchema.optional(),
   evaluationCandidate: EvaluateCandidatePlaceSchema.optional(),
+  sortCandidate: PlaceAPIResultSchema.optional(),
 });
