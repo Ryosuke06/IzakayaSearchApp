@@ -1,7 +1,6 @@
 import { Command, type GraphNode } from "@langchain/langgraph";
 import {
   IzakayaAgentSchema,
-  PlaceAPIRequestSchema,
   PlaceAPIResultSchema,
 } from "../state/nodeState.js";
 import type { Location } from "../state/PlaceAPIState.js";
@@ -81,6 +80,6 @@ export const FetchNearbySearchNode: GraphNode<
   const result = PlaceAPIResultSchema.parse(NearbySearchResult);
 
   return new Command({
-    update: { NearbySearchResult: result },
+    update: { nearbySearchResult: result },
   });
 };

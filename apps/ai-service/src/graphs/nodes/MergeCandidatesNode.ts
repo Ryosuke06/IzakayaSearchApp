@@ -5,7 +5,7 @@ export const MergeCandidateNode: GraphNode<typeof IzakayaAgentSchema> = async (
   state,
 ) => {
   const TextPlaces = state.placeAPIResult;
-  const NearbySearchPlaces = state.NearbySearchResult;
+  const NearbySearchPlaces = state.nearbySearchResult;
 
   if (!TextPlaces || !NearbySearchPlaces) {
     throw new Error("TextPlaceAPIやNearbyPlaceAPIの候補がありませんでした");
@@ -36,6 +36,6 @@ export const MergeCandidateNode: GraphNode<typeof IzakayaAgentSchema> = async (
   };
 
   return new Command({
-    update: { MergePlaceCandidate: candidates },
+    update: { mergePlaceCandidate: candidates },
   });
 };
