@@ -3,7 +3,7 @@ import {
   IzakayaAgentSchema,
   PlaceAPIResultSchema,
 } from "../state/nodeState.js";
-import type { Location } from "../state/PlaceAPIState.js";
+import type { Location } from "../state/placeApiState.js";
 
 const nearbySearchPlaces = async (request: Location) => {
   const placeAPI = "https://places.googleapis.com/v1/places:searchNearby";

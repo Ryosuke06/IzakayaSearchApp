@@ -1,6 +1,6 @@
 import { Command, type GraphNode } from "@langchain/langgraph";
 import { type IzakayaAgentSchema } from "../state/nodeState.js";
-import { FetchStationResultSchema } from "../state/PlaceAPIState.js";
+import { FetchStationResultSchema } from "../state/placeApiState.js";
 
 const searchPlaces = async (request: string) => {
   const placeAPI = "https://places.googleapis.com/v1/places:searchText";
