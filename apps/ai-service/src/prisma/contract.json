@@ -172,6 +172,13 @@
                   "kind": "scalar"
                 }
               },
+              "stationPlaceId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "updatedAt": {
                 "nullable": false,
                 "type": {
@@ -228,6 +235,9 @@
                 },
                 "preferences": {
                   "column": "preferences"
+                },
+                "stationPlaceId": {
+                  "column": "stationPlaceId"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -409,6 +419,11 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
+                "stationPlaceId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -433,7 +448,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "f20bac5666f67dd9cf58f7a0375310dc04af252be106d5fa28ca9f66274889f6"
+    "storageHash": "10e3eb723dd070c0d8b176f59d8987a3c1d32f32d933a650e4d89e19884d67cb"
   },
   "execution": {
     "executionHash": "92e37b71a484db6dc9b89ac43626068e219ef575706b07d308680bfaf4f62139",

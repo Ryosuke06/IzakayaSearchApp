@@ -1,0 +1,266 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.PlaceAPIResult",
+    "label": "Create table \"PlaceAPIResult\"",
+    "summary": "Creates table \"PlaceAPIResult\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "PlaceAPIResult"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"PlaceAPIResult\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PlaceAPIResult\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"PlaceAPIResult\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"PlaceAPIResult\"",
+        "sql": "CREATE TABLE \"public\".\"PlaceAPIResult\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"placeId\" text NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  \"userRequestId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"PlaceAPIResult\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"PlaceAPIResult\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"PlaceAPIResult\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.UserRequest",
+    "label": "Create table \"UserRequest\"",
+    "summary": "Creates table \"UserRequest\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "UserRequest"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"UserRequest\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"UserRequest\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"UserRequest\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"UserRequest\"",
+        "sql": "CREATE TABLE \"public\".\"UserRequest\" (\n  \"allYouCanDrink\" bool DEFAULT false NOT NULL,\n  \"area\" text NOT NULL,\n  \"beerRequest\" bool DEFAULT false NOT NULL,\n  \"budget\" text NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"moodTags\" text[] NOT NULL,\n  \"people\" int4 NOT NULL,\n  \"preferences\" text,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"UserRequest_moodTags_elem_not_null_c4748ef4\" CHECK (array_position(\"moodTags\", NULL) IS NULL)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"UserRequest\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"UserRequest\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"UserRequest\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.PlaceAPIResult.PlaceAPIResult_userRequestId_placeId_key",
+    "label": "Add unique constraint on \"PlaceAPIResult\" (userRequestId, placeId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "PlaceAPIResult_userRequestId_placeId_key",
+        "table": "PlaceAPIResult"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PlaceAPIResult_userRequestId_placeId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PlaceAPIResult_userRequestId_placeId_key",
+          "public",
+          "\"public\".\"PlaceAPIResult\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PlaceAPIResult_userRequestId_placeId_key\" on \"PlaceAPIResult\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"PlaceAPIResult_userRequestId_placeId_key\"",
+        "sql": "ALTER TABLE \"public\".\"PlaceAPIResult\" ADD CONSTRAINT \"PlaceAPIResult_userRequestId_placeId_key\" UNIQUE (\"userRequestId\", \"placeId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"PlaceAPIResult_userRequestId_placeId_key\" exists on (userRequestId, placeId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "PlaceAPIResult_userRequestId_placeId_key",
+          "public",
+          "\"public\".\"PlaceAPIResult\"",
+          "u",
+          "[\"userRequestId\",\"placeId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PlaceAPIResult.PlaceAPIResult_userRequestId_idx_6f938430",
+    "label": "Create index \"PlaceAPIResult_userRequestId_idx_6f938430\" on \"PlaceAPIResult\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PlaceAPIResult_userRequestId_idx_6f938430",
+        "table": "PlaceAPIResult"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PlaceAPIResult_userRequestId_idx_6f938430\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PlaceAPIResult_userRequestId_idx_6f938430\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PlaceAPIResult_userRequestId_idx_6f938430\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PlaceAPIResult_userRequestId_idx_6f938430\"",
+        "sql": "CREATE INDEX \"PlaceAPIResult_userRequestId_idx_6f938430\" ON \"public\".\"PlaceAPIResult\" (\"userRequestId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PlaceAPIResult_userRequestId_idx_6f938430\" exists on \"PlaceAPIResult\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PlaceAPIResult_userRequestId_idx_6f938430\"",
+          "i",
+          "I",
+          "\"public\".\"PlaceAPIResult\"",
+          "btree",
+          "[\"userRequestId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PlaceAPIResult.PlaceAPIResult_userRequestId_fkey",
+    "label": "Add foreign key \"PlaceAPIResult_userRequestId_fkey\" on \"PlaceAPIResult\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PlaceAPIResult_userRequestId_fkey",
+        "table": "PlaceAPIResult"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PlaceAPIResult_userRequestId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PlaceAPIResult_userRequestId_fkey",
+          "public",
+          "\"public\".\"PlaceAPIResult\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PlaceAPIResult_userRequestId_fkey\" on \"PlaceAPIResult\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PlaceAPIResult_userRequestId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PlaceAPIResult\"\nADD CONSTRAINT \"PlaceAPIResult_userRequestId_fkey\"\nFOREIGN KEY (\"userRequestId\")\nREFERENCES \"public\".\"UserRequest\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PlaceAPIResult_userRequestId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PlaceAPIResult_userRequestId_fkey",
+          "public",
+          "\"public\".\"PlaceAPIResult\"",
+          "f",
+          "[\"userRequestId\"]",
+          "\"public\".\"UserRequest\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  }
+]

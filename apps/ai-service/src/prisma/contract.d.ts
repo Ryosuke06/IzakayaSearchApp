@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'f20bac5666f67dd9cf58f7a0375310dc04af252be106d5fa28ca9f66274889f6'>;
+  StorageHashBase<'10e3eb723dd070c0d8b176f59d8987a3c1d32f32d933a650e4d89e19884d67cb'>;
 export type ExecutionHash =
   ExecutionHashBase<'92e37b71a484db6dc9b89ac43626068e219ef575706b07d308680bfaf4f62139'>;
 export type ProfileHash =
@@ -343,6 +343,7 @@ export namespace Models {
     moodTags: FieldOutputTypes['public']['UserRequest']['moodTags'];
     people: FieldOutputTypes['public']['UserRequest']['people'];
     preferences: FieldOutputTypes['public']['UserRequest']['preferences'];
+    stationPlaceId: FieldOutputTypes['public']['UserRequest']['stationPlaceId'];
     updatedAt: FieldOutputTypes['public']['UserRequest']['updatedAt'];
     placeAPIResults: public_PlaceAPIResult[];
     readonly [RelationKeys]?: 'placeAPIResults';
@@ -509,6 +510,12 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly stationPlaceId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
                 readonly updatedAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -646,6 +653,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly stationPlaceId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly updatedAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -681,6 +692,7 @@ type ContractBase = Omit<
                 readonly moodTags: { readonly column: 'moodTags' };
                 readonly people: { readonly column: 'people' };
                 readonly preferences: { readonly column: 'preferences' };
+                readonly stationPlaceId: { readonly column: 'stationPlaceId' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };

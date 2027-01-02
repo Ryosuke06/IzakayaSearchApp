@@ -9,6 +9,7 @@ capabilities {
 model UserRequest {
   id Int @id @default(autoincrement())
   area String
+  stationPlaceId String
   people Int
   budget String
   allYouCanDrink Boolean @default(false)

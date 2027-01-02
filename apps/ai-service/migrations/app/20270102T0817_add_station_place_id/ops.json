@@ -1,0 +1,85 @@
+[
+  {
+    "id": "column.UserRequest.stationPlaceId",
+    "label": "Add column stationPlaceId to UserRequest",
+    "summary": "Adds column stationPlaceId to table UserRequest",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "UserRequest"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"stationPlaceId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "UserRequest",
+          "stationPlaceId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"stationPlaceId\" on \"UserRequest\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"stationPlaceId\"",
+        "sql": "ALTER TABLE \"public\".\"UserRequest\" ADD COLUMN \"stationPlaceId\" text DEFAULT ('') NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"stationPlaceId\"",
+        "sql": "ALTER TABLE \"public\".\"UserRequest\" ALTER COLUMN \"stationPlaceId\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"stationPlaceId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "UserRequest",
+          "stationPlaceId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"stationPlaceId\" on \"UserRequest\""
+        }
+      },
+      {
+        "description": "verify column \"stationPlaceId\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "UserRequest",
+          "stationPlaceId",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"stationPlaceId\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "UserRequest",
+          "stationPlaceId"
+        ]
+      },
+      {
+        "description": "verify column \"stationPlaceId\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "UserRequest",
+          "stationPlaceId",
+          "text"
+        ]
+      }
+    ]
+  }
+]
