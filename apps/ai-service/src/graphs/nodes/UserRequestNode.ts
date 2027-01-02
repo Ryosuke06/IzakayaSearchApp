@@ -10,6 +10,7 @@ const googleApiKey = process.env.googleApiKey;
 
 const ai = new GoogleGenAI({
   apiKey: googleApiKey,
+  apiVersion: "v1beta",
 });
 
 export const UserRequestNode: GraphNode<typeof IzakayaAgentSchema> = async (
