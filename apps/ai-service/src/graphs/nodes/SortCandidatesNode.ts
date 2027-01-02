@@ -1,6 +1,6 @@
 import { Command, type GraphNode } from "@langchain/langgraph";
 import type { IzakayaAgentSchema } from "../state/nodeState.js";
-import type { Place } from "../state/PlaceAPIState.js";
+import type { Place } from "../state/placeApiState.js";
 
 export const SortCandidatesNode: GraphNode<typeof IzakayaAgentSchema> = async (
   state,
