@@ -1,0 +1,21 @@
+# Use postgres/example user/password credentials
+# WARNING: for local testing only. As written, Adminer is published on port 8080 on
+# every interface and the database password is "example", so anyone who can reach
+# this host on port 8080 can log in to the database as its superuser. Change the
+# password and publish the port on localhost only (127.0.0.1:8080:8080) otherwise.
+
+name: izakaya-finder
+services:
+  db:
+    image: postgres:18
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      POSTGRES_DB: ${POSTGRES_DB:?required}
+    volumes:
+      - db_vol:/var/lib/postgresql
+
+volumes:
+  db_vol:

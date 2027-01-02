@@ -1,0 +1,31 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+
+model UserRequest {
+  id Int @id @default(autoincrement())
+  area String
+  people Int
+  budget String
+  allYouCanDrink Boolean @default(false)
+  beerRequest Boolean @default(false)
+  moodTags String[]
+  preferences String?
+  createdAt DateTime @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+  placeAPIResults PlaceAPIResult[]
+}
+
+model PlaceAPIResult {
+  id Int @id @default(autoincrement())
+  placeId String @@unique([userRequestId, placeId])
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+  userRequest UserRequest @relation(fields: [userRequestId], references: [id])
+  userRequestId Int
+}
+

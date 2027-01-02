@@ -4,7 +4,7 @@ import {
   FetchStationResultSchema,
   FetchStationSchema,
   PlaceSchema,
-} from "./PlaceAPIState.js";
+} from "./placeApiState.js";
 
 export const UserRequestSchema = z.object({
   area: z.string(),
