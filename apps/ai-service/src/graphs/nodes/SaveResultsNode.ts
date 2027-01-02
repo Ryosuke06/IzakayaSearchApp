@@ -2,7 +2,7 @@ import type { GraphNode } from "@langchain/langgraph";
 import type { IzakayaAgentSchema } from "../state/nodeState";
 import { db } from "../../prisma/db";
 
-export const SaveResultNode: GraphNode<typeof IzakayaAgentSchema> = async (
+export const SaveResultsNode: GraphNode<typeof IzakayaAgentSchema> = async (
   state,
 ) => {
   const sortCandidate = state.sortCandidate;
