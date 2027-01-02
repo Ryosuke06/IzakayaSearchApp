@@ -3,7 +3,7 @@ import { UserRequestSchema } from "./graphs/state/nodeState.js";
 import { v4 as uuidv4 } from "uuid";
 import { graph } from "./graphs/agent.js";
 import z from "zod";
-import type { FetchStation } from "./graphs/state/PlaceAPIState.js";
+import type { FetchStation } from "./graphs/state/placeApiState.js";
 import { Command } from "@langchain/langgraph";
 
 const app = new Hono();
@@ -41,6 +41,7 @@ app.post("/search", async (c) => {
     config,
   );
 
+  console.log(result.__interrupt__);
   const pending = result.__interrupt__?.[0];
 
   if (pending) {
@@ -51,7 +52,7 @@ app.post("/search", async (c) => {
     });
   }
 
-  if (!result.stationResult) {
+  if (!result.sortCandidate) {
     return c.json({
       status: "not_found",
     });
@@ -59,7 +60,7 @@ app.post("/search", async (c) => {
 
   return c.json({
     status: "complete",
-    station: (await result).stationResult,
+    places: (await result).sortCandidate,
   });
 });
 
@@ -116,7 +117,7 @@ app.post("search/resume", async (c) => {
 
   return c.json({
     status: "complete",
-    station: result.stationResult,
+    places: result.sortCandidate,
   });
 });
 
