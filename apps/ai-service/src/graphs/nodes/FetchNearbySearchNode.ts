@@ -47,6 +47,8 @@ const nearbySearchPlaces = async (request: Location) => {
     },
     body: JSON.stringify({
       includedTypes: ["japanese_izakaya_restaurant"],
+      languageCode: "ja",
+      regionCode: "JP",
       maxResultCount: MaX_PLACE_RESULTS,
       locationRestriction: {
         circle: {
